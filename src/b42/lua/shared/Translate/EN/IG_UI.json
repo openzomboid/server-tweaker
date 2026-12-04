@@ -4,5 +4,20 @@
     "IGUI_SafehouseUI_Members": "Members:",
     "IGUI_PlayerText_VehicleInteractionUnavailable": "I can't interact with this vehicle",
     "IGUI_PlayerText_PickupUnavailable": "I can't pickup this item",
-    "IGUI_PlayerText_VehicleSafe": "The vehicle is safe"
+    "IGUI_PlayerText_VehicleSafe": "The vehicle is safe",
+
+    "IGUI_ClutterLimiter_ClutterLimit_Tile": "Item density limit on this tile reached!",
+    "IGUI_ClutterLimiter_ClutterLimit_Safehouse": "Safehouse clutter limit reached! Store items in containers.",
+    "IGUI_ClutterLimiter_Packed_Success": "[ServerTweaker] In safehouse \"%1\" packed %2 items into %3 existing containers (remaining on floor: %4).",
+    "IGUI_ClutterLimiter_Packed_None": "[ServerTweaker] Safehouse \"%1\" only has %2 items on the floor (threshold up to %3). Packing not required.",
+    "IGUI_ClutterLimiter_Packed_NoContainers": "[ServerTweaker] No suitable containers found in safehouse \"%1\" to pack items into!",
+    "IGUI_ClutterLimiter_Halo_Packed_Success": "Items packed: %1",
+    "IGUI_ClutterLimiter_Halo_Packed_None": "Packing not needed (%1/%2)",
+    "IGUI_ClutterLimiter_Halo_NoContainers": "No containers found!",
+    "IGUI_ClutterLimiter_Halo_NoSafehouse": "Safehouse not found!",
+    "IGUI_ClutterLimiter_Scan_Header": "[ServerTweaker] Safehouse Clutter Report:",
+    "IGUI_ClutterLimiter_Scan_Footer": "",
+    "IGUI_ClutterLimiter_Scan_Entry": "%1. \"%2\" (owner: %3) — %4 items [X:%5, Y:%6]",
+    "IGUI_ClutterLimiter_Scan_Empty": "[ServerTweaker] No overloaded safehouses detected.",
+    "IGUI_ClutterLimiter_NoSafehouse": "No safehouse found at current position!"
 }

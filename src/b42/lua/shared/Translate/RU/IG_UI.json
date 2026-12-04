@@ -4,5 +4,20 @@
     "IGUI_SafehouseUI_Members": "Участники:",
     "IGUI_PlayerText_VehicleInteractionUnavailable": "Я не могу взаимодействовать с этой машиной",
     "IGUI_PlayerText_PickupUnavailable": "Я не могу подобрать этот предмет",
-    "IGUI_PlayerText_VehicleSafe": "Машина в безопасности"
+    "IGUI_PlayerText_VehicleSafe": "Машина в безопасности",
+
+    "IGUI_ClutterLimiter_ClutterLimit_Tile": "Лимит предметов на этом тайле исчерпан!",
+    "IGUI_ClutterLimiter_ClutterLimit_Safehouse": "Лимит декораций в привате исчерпан! Сложите вещи в ящики.",
+    "IGUI_ClutterLimiter_Packed_Success": "[ServerTweaker] В привате \"%1\" упаковано %2 предметов в %3 существующих контейнеров (на полу осталось %4).",
+    "IGUI_ClutterLimiter_Packed_None": "[ServerTweaker] В привате \"%1\" всего %2 предметов на полу (норма до %3). Упаковка не требуется.",
+    "IGUI_ClutterLimiter_Packed_NoContainers": "[ServerTweaker] В привате \"%1\" не найдено подходящих контейнеров для упаковки предметов!",
+    "IGUI_ClutterLimiter_Halo_Packed_Success": "Упаковано предметов: %1",
+    "IGUI_ClutterLimiter_Halo_Packed_None": "Упаковка не требуется (%1/%2)",
+    "IGUI_ClutterLimiter_Halo_NoContainers": "Контейнеры не найдены!",
+    "IGUI_ClutterLimiter_Halo_NoSafehouse": "Приват не найден!",
+    "IGUI_ClutterLimiter_Scan_Header": "[ServerTweaker] Отчет по заставленности приватов:",
+    "IGUI_ClutterLimiter_Scan_Footer": "",
+    "IGUI_ClutterLimiter_Scan_Entry": "%1. \"%2\" (владелец: %3) — %4 предм. [X:%5, Y:%6]",
+    "IGUI_ClutterLimiter_Scan_Empty": "[ServerTweaker] Заставленных приватов сверх нормы не обнаружено.",
+    "IGUI_ClutterLimiter_NoSafehouse": "В текущей позиции не найдено привата!"
 }

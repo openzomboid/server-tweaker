@@ -2,5 +2,9 @@
     "ContextMenu_NotAvailableOnTheServer": "Not available on the server",
     "ContextMenu_NotBuilding": "It is not a building",
     "ContextMenu_BuildingInExclusionZone": "The building is located in the exclusion zone",
-    "ContextMenu_IntersectsWithAnotherSafehouse": "Intersects with another safehouse"
+    "ContextMenu_IntersectsWithAnotherSafehouse": "Intersects with another safehouse",
+
+    "ContextMenu_ClutterLimiter_AdminTitle": "Clutter Limiter (Optimization)",
+    "ContextMenu_ClutterLimiter_ScanClutter": "Scan Safehouses for Clutter",
+    "ContextMenu_ClutterLimiter_PackClutterHere": "Pack Clutter in Safehouse \"%1\" into Containers (WIP)"
 }

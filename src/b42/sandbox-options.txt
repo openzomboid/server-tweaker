@@ -97,3 +97,42 @@ option ServerTweaker.MapSatelliteView {
   page        = ServerTweaker,
   translation = MapSatelliteView
 }
+
+option ServerTweaker.EnableClutterLimiter {
+  type        = boolean,
+  default     = true,
+  page        = ServerTweaker,
+  translation = EnableClutterLimiter,
+}
+
+option ServerTweaker.ClutterLimitProtectedZonesOnly {
+  type        = boolean,
+  default     = true,
+  page        = ServerTweaker,
+  translation = ClutterLimitProtectedZonesOnly,
+}
+
+option ServerTweaker.MaxItemsPerTile {
+  type        = integer,
+  min         = 1,
+  max         = 20,
+  default     = 4,
+  page        = ServerTweaker,
+  translation = MaxItemsPerTile,
+}
+
+option ServerTweaker.MaxItemsPerSafehouse {
+  type        = integer,
+  min         = 10,
+  max         = 1000,
+  default     = 80,
+  page        = ServerTweaker,
+  translation = MaxItemsPerSafehouse,
+}
+
+option ServerTweaker.AdminImmunity {
+  type        = boolean,
+  default     = true,
+  page        = ServerTweaker,
+  translation = AdminImmunity,
+}

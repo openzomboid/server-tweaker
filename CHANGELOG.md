@@ -5,6 +5,9 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+- Added Clutter Limiter (WIP)
+
 ## [v0.8.0] - 2026-09-29
 ### Fixed
 - Fixed an issue in the admin shelter creation interface where extra tiles were added to the south and east; the shelter is now created exactly within the visible boundaries.

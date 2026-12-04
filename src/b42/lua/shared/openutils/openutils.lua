@@ -447,3 +447,72 @@ function openutils.GetOrCreateContextOptionWithMenu(name, context, worldobjects)
 
     return option, menu;
 end
+
+function openutils.Now()
+    if getTimestampMs then return getTimestampMs() end
+    if getTimeInMillis then return getTimeInMillis() end
+    return 0
+end
+
+-- PrintToChat outputs lines safely to the chat window and console.
+-- (Build 42 safe, LD_ModifiedChat compatible)
+function openutils.PrintToChat(line)
+    if not line then return end
+    print(line)
+
+    local chat = ISChat.instance
+    if not chat then return end
+
+    local targets = {}
+    if chat.tabs and #chat.tabs > 0 then
+        for _, tab in ipairs(chat.tabs) do
+            table.insert(targets, tab)
+        end
+    end
+
+    if chat.chatText then
+        local found = false
+        for _, t in ipairs(targets) do
+            if t == chat.chatText then found = true; break end
+        end
+        if not found then table.insert(targets, chat.chatText) end
+    end
+
+    if #targets == 0 and chat.defaultTab then
+        table.insert(targets, chat.defaultTab)
+    end
+
+    -- TODO: Change name after merge LD_ModifiedChat to Server Tweaker.
+    if LD_ModifiedChat and LD_ModifiedChat.deliverLineToTab then
+        for _, tab in ipairs(targets) do
+            pcall(function() LD_ModifiedChat.deliverLineToTab(chat, tab, line, nil) end)
+        end
+
+        if chat.setVisible then chat:setVisible(true) end
+        return
+    end
+
+    for _, tab in ipairs(targets) do
+        if tab and tab.chatTextLines then
+            table.insert(tab.chatTextLines, line .. " <LINE> ")
+            if #tab.chatTextLines > (ISChat.maxLine or 100) then
+                table.remove(tab.chatTextLines, 1)
+            end
+
+            local newText = ""
+            for i, v in ipairs(tab.chatTextLines) do
+                if i == #tab.chatTextLines then
+                    newText = newText .. string.gsub(v, " <LINE> $", "")
+                else
+                    newText = newText .. v
+                end
+            end
+
+            tab.text = newText
+            if tab.paginate then tab:paginate() end
+            if tab.setYScroll then tab:setYScroll(-10000) end
+        end
+    end
+
+    if chat.setVisible then chat:setVisible(true) end
+end

@@ -13,5 +13,16 @@
     "Sandbox_EnhancedOverlayPinServerInfo": "Pin overlay server info text",
     "Sandbox_HideTickets": "Hide tickets from players",
     "Sandbox_StoreAdminPowers": "Save admin powers",
-    "Sandbox_MapSatelliteView": "Add satellite view to map"
+    "Sandbox_MapSatelliteView": "Add satellite view to map",
+
+    "Sandbox_EnableClutterLimiter": "3D Item Density Limiter",
+    "Sandbox_EnableClutterLimiter_tooltip": "Protects server performance and chunk network traffic by limiting the amount of placed 3D items on surfaces and floors.",
+    "Sandbox_ClutterLimitProtectedZonesOnly": "Limit Clutter in Protected Zones Only",
+    "Sandbox_ClutterLimitProtectedZonesOnly_tooltip": "When enabled, per-tile 3D item limits (MaxItemsPerTile) are enforced only inside safehouses and LD_CustomLocations public zones. In the open world, players can place items without restriction. When disabled, limits apply globally across the entire world.\nDefault: Enabled.",
+    "Sandbox_MaxItemsPerTile": "Max Placed Items Per Tile/Surface",
+    "Sandbox_MaxItemsPerTile_tooltip": "Maximum number of 3D items a player can place on a single world square or surface via the Place Item action.\nDefault: 4.",
+    "Sandbox_MaxItemsPerSafehouse": "Max Placed Items Per Safehouse",
+    "Sandbox_MaxItemsPerSafehouse_tooltip": "Maximum total placed 3D items allowed across an entire player safehouse territory.\nDefault: 80.",
+    "Sandbox_AdminImmunity": "Admin Immunity to Clutter Limits",
+    "Sandbox_AdminImmunity_tooltip": "Server administrators, moderators, and GMs bypass all density limits for world building and event staging."
 }
