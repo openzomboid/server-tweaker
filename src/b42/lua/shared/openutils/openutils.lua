@@ -6,7 +6,7 @@
 
 -- openutils contains shared defines.
 openutils = {
-    version = "0.7.1", -- in semantic versioning (http://semver.org/)
+    version = "0.9.0", -- in semantic versioning (http://semver.org/)
     role = {
         ["admin"] = 5, ["moderator"] = 4, ["overseer"]= 3, ["gm"] = 2, ["observer"] = 1, ["none"] = 0,
     },
@@ -448,14 +448,19 @@ function openutils.GetOrCreateContextOptionWithMenu(name, context, worldobjects)
     return option, menu;
 end
 
+--- Now returns the current system timestamp in milliseconds using getTimestampMs or getTimeInMillis,
+--- defaulting to 0 if unavailable.
+--- @return number timestamp The current time in milliseconds, or 0 if no timestamp function is available.
 function openutils.Now()
     if getTimestampMs then return getTimestampMs() end
     if getTimeInMillis then return getTimeInMillis() end
+
     return 0
 end
 
--- PrintToChat outputs lines safely to the chat window and console.
--- (Build 42 safe, LD_ModifiedChat compatible)
+--- PrintToChat outputs a text line to the console and appends it safely to all active chat tabs in ISChat,
+--- supporting LD_ModifiedChat if loaded.
+--- @param line string The text message to display in the console and chat window.
 function openutils.PrintToChat(line)
     if not line then return end
     print(line)
@@ -515,4 +520,72 @@ function openutils.PrintToChat(line)
     end
 
     if chat.setVisible then chat:setVisible(true) end
+end
+
+--- IsProtectedZone checks whether a square is inside an active protected zone (Safehouse or LD_CustomLocations public zone)
+--- @param sq IsoGridSquare
+--- @return boolean
+function openutils.IsProtectedZone(sq)
+    if not sq then return false end
+
+    -- Official character or faction safehouse
+    if SafeHouse and SafeHouse.getSafeHouse and SafeHouse.getSafeHouse(sq) ~= nil then
+        return true
+    end
+
+    -- LD_CustomLocations public zone / server hub / market (standalone or integrated into Last Day)
+    -- TODO Think about removing external mod support.
+    local customLoc = LD_CustomLocations or (LastDay and LastDay.CustomLocations)
+    if customLoc then
+        if customLoc.getZoneAt then
+            local zone = customLoc.getZoneAt(sq:getX(), sq:getY())
+            if zone and zone.enabled ~= false then
+                return true
+            end
+        end
+
+        if customLoc.isBuildingOrSquareInAnyZone and customLoc.isBuildingOrSquareInAnyZone(sq) then
+            return true
+        end
+    end
+
+    return false
+end
+
+--- AddHaloText displays a color-coded floating halo notification above a character's head, falling back to HaloTextHelper if setHaloNote fails.
+--- 1. Primary: IsoGameCharacter.setHaloNote with integer RGB (0..255) and float duration (120.0 = ~2s)
+--- 2. Secondary fallback: HaloTextHelper with 3 arguments (character, text, "[br/]")
+--- 3. Explicit BBCode neon coloring [col=75,255,75] / [col=255,80,80] guarantees visibility on any biome, night, and prevents admin role dark-blue inheritance
+--- @param character IsoPlayer|IsoGameCharacter
+--- @param text string
+--- @param isGood boolean
+function openutils.AddHaloText(character, text, isGood)
+    if not character or not text or text == "" then return end
+
+    local colTag = isGood and "[col=75,255,75]" or "[col=255,80,80]"
+    local coloredText = colTag .. text .. "[/]"
+    local r = isGood and 75 or 255
+    local g = isGood and 255 or 80
+    local b = isGood and 75 or 80
+
+    -- Primary method: native IsoGameCharacter.setHaloNote (int RGB 0..255, float dispTime)
+    if character.setHaloNote then
+        local ok = pcall(function()
+            character:setHaloNote(coloredText, r, g, b, 120.0)
+        end)
+        if ok then return end
+    end
+
+    -- Secondary fallback: HaloTextHelper with 3 arguments (character, text, separator)
+    if HaloTextHelper then
+        pcall(function()
+            if isGood and HaloTextHelper.addGoodText then
+                HaloTextHelper.addGoodText(character, coloredText, "[br/]")
+            elseif not isGood and HaloTextHelper.addBadText then
+                HaloTextHelper.addBadText(character, coloredText, "[br/]")
+            elseif HaloTextHelper.addText then
+                HaloTextHelper.addText(character, coloredText, "[br/]")
+            end
+        end)
+    end
 end

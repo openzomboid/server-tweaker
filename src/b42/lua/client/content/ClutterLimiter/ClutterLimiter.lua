@@ -6,124 +6,18 @@
 
 local logger = ConsoleLogger.new()
 
-local STRICT_ADMIN_ROLES = {
-    ["admin"] = true,
-    ["moderator"] = true,
-    ["gm"] = true,
-}
-
 local safehouseClutterCache = {}
 local safehouseClutterCacheCount = 0
-local safehouseClutterCacheRefreshEveryTicksCount = 32
-local CLUTTER_CACHE_TTL_MS = 500
+local safehouseClutterCacheLimit = 32
 
-local DefaultMaxItemsPerTile = 4
-local DefaultMaxItemsPerSafehouse = 80
+local CLUTTER_CACHE_TTL_MS = 500
 
 ClutterLimiter = {}
 
---- Unified sandbox option getter with safe fallbacks
---- @param name string
---- @param defaultVal any
---- @return any
-function ClutterLimiter.getOption(name, defaultVal)
-    if SandboxVars and SandboxVars.ServerTweaker and SandboxVars.ServerTweaker[name] ~= nil then
-        return SandboxVars.ServerTweaker[name]
-    end
-
-    if getSandboxOptions and getSandboxOptions() then
-        local opt = getSandboxOptions():getOptionByName("ServerTweaker." .. name)
-        if opt and opt.getValue then
-            return opt:getValue()
-        end
-    end
-
-    return defaultVal
-end
-
---- Check if a character has administrative permissions (Admin, Moderator, and GM; observers and users are denied)
---- @param character IsoPlayer|IsoGameCharacter
---- @return boolean
-function ClutterLimiter.isPlayerAdmin(character)
-    if not character then return false end
-    if not ClutterLimiter.getOption("AdminImmunity", true) then
-        return false
-    end
-
-    -- In single-player, allow only if debug mode is active
-    if not isClient() and not isServer() then
-        if getCore() and getCore().getDebug and getCore():getDebug() then
-            return true
-        end
-        return false
-    end
-
-    -- Strict check on IsoPlayer access level (strictly admin and moderator)
-    if character.getAccessLevel then
-        local lvl = string.lower(tostring(character:getAccessLevel() or ""))
-        if STRICT_ADMIN_ROLES[lvl] then
-            return true
-        end
-    end
-
-    -- Build 42 role object check
-    if character.getRole and character:getRole() then
-        local role = character:getRole()
-        local rName = role.getName and string.lower(tostring(role:getName() or ""))
-        if STRICT_ADMIN_ROLES[rName] then
-            return true
-        end
-    end
-
-    -- Client local character fallback (no isAdmin() to ensure GMs and overseers are strictly blocked)
-    if isClient() and not isServer() then
-        if getAccessLevel then
-            local ok, lvl = pcall(getAccessLevel)
-            if ok and lvl and STRICT_ADMIN_ROLES[string.lower(tostring(lvl))] then
-                return true
-            end
-        end
-    end
-
-    return false
-end
-
---- Check whether an IsoWorldInventoryObject is a permanently placed 3D item
---- (Placed items have IgnoreRemoveSandbox == true in vanilla PZ)
---- Discarded/dropped items awaiting vanilla floor despawn return false.
---- @param wObj IsoWorldInventoryObject
---- @return boolean
-function ClutterLimiter.isPlacedWorldObject(wObj)
-    if not wObj then return false end
-
-    if wObj.isIgnoreRemoveSandbox then
-        local ok, isIgnored = pcall(function() return wObj:isIgnoreRemoveSandbox() end)
-        if ok and isIgnored then
-            return true
-        end
-    end
-
-    if wObj.isExtendedPlacement then
-        local ok, ext = pcall(function() return wObj:isExtendedPlacement() end)
-        if ok and ext then
-            return true
-        end
-    end
-
-    if wObj.isSurfaceOffset then
-        local ok, surf = pcall(function() return wObj:isSurfaceOffset() end)
-        if ok and surf then
-            return true
-        end
-    end
-
-    return false
-end
-
---- Count 3D placed world inventory objects on a single square (ignores dropped trash)
+--- CountTileClutter counts 3D placed world inventory objects on a single square (ignores dropped trash)
 --- @param sq IsoGridSquare
 --- @return number
-function ClutterLimiter.countTileClutter(sq)
+function ClutterLimiter.CountTileClutter(sq)
     if not sq then return 0 end
 
     local wObjs = sq:getWorldObjects()
@@ -134,7 +28,7 @@ function ClutterLimiter.countTileClutter(sq)
     for i = 0, wObjs:size() - 1 do
         local wObj = wObjs:get(i)
 
-        if ClutterLimiter.isPlacedWorldObject(wObj) then
+        if ClutterLimiterShared.IsPlacedWorldObject(wObj) then
             count = count + 1
         end
     end
@@ -142,87 +36,15 @@ function ClutterLimiter.countTileClutter(sq)
     return count
 end
 
---- Count 3D placed world inventory objects across an entire safehouse (ignores dropped trash)
---- Supports optional maxLimit for fast O(limit) early exit during placement checks.
---- @param sh SafeHouse
---- @param maxLimit number|nil
---- @return number
-function ClutterLimiter.countSafehouseClutter(sh, maxLimit)
-    if not sh then return 0 end
-
-    local cell = getCell()
-    if not cell then return 0 end
-
-    local minX = sh:getX()
-    local maxX = minX + sh:getW() - 1
-    local minY = sh:getY()
-    local maxY = minY + sh:getH() - 1
-
-    local count = 0
-
-    for x = minX, maxX do
-        for y = minY, maxY do
-            for z = 0, 7 do
-                local sq = cell:getGridSquare(x, y, z)
-
-                if sq then
-                    local wObjs = sq:getWorldObjects()
-
-                    if wObjs and wObjs:size() > 0 then
-                        for i = 0, wObjs:size() - 1 do
-                            local wObj = wObjs:get(i)
-
-                            if ClutterLimiter.isPlacedWorldObject(wObj) then
-                                count = count + 1
-
-                                if maxLimit and count >= maxLimit then
-                                    return count
-                                end
-                            end
-                        end
-                    end
-                end
-            end
-        end
-    end
-
-    return count
-end
-
---- Check whether a square is inside an active protected zone (Safehouse or LD_CustomLocations public zone)
---- @param sq IsoGridSquare
---- @return boolean
-function ClutterLimiter.isProtectedZone(sq)
-    if not sq then return false end
-
-    -- Official character or faction safehouse
-    if SafeHouse and SafeHouse.getSafeHouse and SafeHouse.getSafeHouse(sq) ~= nil then
-        return true
-    end
-
-    -- 2. LD_CustomLocations public zone / server hub / market (standalone or integrated into Last Day)
-    local customLoc = LD_CustomLocations or (LastDay and LastDay.CustomLocations)
-    if customLoc then
-        if customLoc.getZoneAt then
-            local zone = customLoc.getZoneAt(sq:getX(), sq:getY())
-            if zone and zone.enabled ~= false then
-                return true
-            end
-        end
-
-        if customLoc.isBuildingOrSquareInAnyZone and customLoc.isBuildingOrSquareInAnyZone(sq) then
-            return true
-        end
-    end
-
-    return false
-end
-
-function ClutterLimiter.getSafehouseClutterCached(sh, maxPerSh, allowCache)
+--- GetSafehouseClutterCached retrieves the number of 3D world items in a safehouse, utilizing a time-bounded client-side cache
+--- when permitted or calculating directly via ClutterLimiterShared.CountSafehouseClutter.
+--- @param sh SafeHouse The safehouse instance whose clutter items are being counted.
+--- @param maxPerSh number The maximum allowed item limit for the safehouse, used as an early-exit threshold during counting.
+--- @param allowCache boolean|nil Whether reading from and updating the local safehouse clutter cache is allowed (bypassed on the server).
+--- @return number count The current count of 3D placed world items in the safehouse.
+function ClutterLimiter.GetSafehouseClutterCached(sh, maxPerSh, allowCache)
     if not allowCache or (isServer and isServer()) then
-        logger.Debug("ClutterLimiter: getSafehouseClutterCached: not allowCache or isServer", {allowCache = allowCache, isServer = isServer()})
-
-        return ClutterLimiter.countSafehouseClutter(sh, maxPerSh)
+        return ClutterLimiterShared.CountSafehouseClutter(sh, maxPerSh)
     end
 
     local now = openutils.Now()
@@ -233,8 +55,8 @@ function ClutterLimiter.getSafehouseClutterCached(sh, maxPerSh, allowCache)
         return entry.count
     end
 
-    local count = ClutterLimiter.countSafehouseClutter(sh, maxPerSh)
-    if safehouseClutterCacheCount >= safehouseClutterCacheRefreshEveryTicksCount then
+    local count = ClutterLimiterShared.CountSafehouseClutter(sh, maxPerSh)
+    if safehouseClutterCacheCount >= safehouseClutterCacheLimit then
         safehouseClutterCache = {}
         safehouseClutterCacheCount = 0
     end
@@ -248,19 +70,20 @@ function ClutterLimiter.getSafehouseClutterCached(sh, maxPerSh, allowCache)
     return count
 end
 
---- Validate whether an item can be placed on a square
+--- CanPlaceItem checks whether a character is allowed to place a 3D world item on the target grid square based on admin
+--- immunity, protected zone settings, tile density limits, and safehouse item limits.
 --- @param character IsoPlayer|IsoGameCharacter
 --- @param sq IsoGridSquare
 --- @param allowCache boolean|nil
 --- @return boolean canPlace
 --- @return string|nil reason
-function ClutterLimiter.canPlaceItem(character, sq, allowCache)
-    if not ClutterLimiter.getOption("EnableClutterLimiter", true) then
+function ClutterLimiter.CanPlaceItem(character, sq, allowCache)
+    if not ClutterLimiterShared.GetOption("EnableClutterLimiter", true) then
         return true, nil
     end
 
     -- Absolute admin immunity
-    if ClutterLimiter.isPlayerAdmin(character) then
+    if ClutterLimiterShared.IsPlayerAdmin(character) then
         return true, nil
     end
 
@@ -269,27 +92,29 @@ function ClutterLimiter.canPlaceItem(character, sq, allowCache)
     -- Scope check: if ClutterLimitProtectedZonesOnly is enabled (default = true),
     -- limits apply ONLY inside Safehouses and LD_CustomLocations public zones.
     -- In the open world, placement is unrestricted.
-    if ClutterLimiter.getOption("ClutterLimitProtectedZonesOnly", true) then
-        if not ClutterLimiter.isProtectedZone(sq) then
+    if ClutterLimiterShared.GetOption("ClutterLimitProtectedZonesOnly", true) then
+        if not openutils.IsProtectedZone(sq) then
             return true, nil
         end
     end
 
-    -- 1. Check tile density limit (default 4 items)
-    local maxPerTile = ClutterLimiter.getOption("MaxItemsPerTile", DefaultMaxItemsPerTile)
-    local tileCount = ClutterLimiter.countTileClutter(sq)
+    -- Check tile density limit (default 4 items)
+    local maxPerTile = ClutterLimiterShared.GetOption("MaxItemsPerTile", ClutterLimiterShared.DefaultMaxItemsPerTile)
+    local tileCount = ClutterLimiter.CountTileClutter(sq)
 
     if tileCount >= maxPerTile then
         return false, "TileLimit"
     end
 
-    -- 2. Check safehouse clutter limit (default 80 items)
+    -- Check safehouse clutter limit (default 80 items)
     if SafeHouse and SafeHouse.getSafeHouse then
         local sh = SafeHouse.getSafeHouse(sq)
 
         if sh then
-            local maxPerSh = ClutterLimiter.getOption("MaxItemsPerSafehouse", DefaultMaxItemsPerSafehouse)
-            local shCount = ClutterLimiter.getSafehouseClutterCached(sh, maxPerSh, allowCache)
+            local maxPerSh = ClutterLimiterShared.GetOption("MaxItemsPerSafehouse", ClutterLimiterShared.DefaultMaxItemsPerSafehouse)
+            local shCount = ClutterLimiter.GetSafehouseClutterCached(sh, maxPerSh, allowCache)
+
+            logger.Debug("ClutterLimiter: CanPlaceItem: MaxItemsPerSafehouse = " .. tostring(maxPerSh))
 
             if shCount >= maxPerSh then
                 return false, "SafehouseLimit"
@@ -300,60 +125,21 @@ function ClutterLimiter.canPlaceItem(character, sq, allowCache)
     return true, nil
 end
 
---- Centralized high-contrast floating text helper adhering strictly to Section 54 & Section 190 of project-zomboid-modding
---- 1. Primary: IsoGameCharacter.setHaloNote with integer RGB (0..255) and float duration (120.0 = ~2s)
---- 2. Secondary fallback: HaloTextHelper with 3 arguments (character, text, "[br/]")
---- 3. Explicit BBCode neon coloring [col=75,255,75] / [col=255,80,80] guarantees visibility on any biome, night, and prevents admin role dark-blue inheritance
---- @param character IsoPlayer|IsoGameCharacter
---- @param text string
---- @param isGood boolean
-function ClutterLimiter.addHaloText(character, text, isGood)
-    logger.Debug("ClutterLimiter: addHaloText")
-
-    if not character or not text or text == "" then return end
-
-    local colTag = isGood and "[col=75,255,75]" or "[col=255,80,80]"
-    local coloredText = colTag .. text .. "[/]"
-    local r = isGood and 75 or 255
-    local g = isGood and 255 or 80
-    local b = isGood and 75 or 80
-
-    -- 1. Primary method: native IsoGameCharacter.setHaloNote (int RGB 0..255, float dispTime)
-    if character.setHaloNote then
-        local ok = pcall(function()
-            character:setHaloNote(coloredText, r, g, b, 120.0)
-        end)
-        if ok then return end
-    end
-
-    -- 2. Secondary fallback: HaloTextHelper with 3 arguments (character, text, separator)
-    if HaloTextHelper then
-        pcall(function()
-            if isGood and HaloTextHelper.addGoodText then
-                HaloTextHelper.addGoodText(character, coloredText, "[br/]")
-            elseif not isGood and HaloTextHelper.addBadText then
-                HaloTextHelper.addBadText(character, coloredText, "[br/]")
-            elseif HaloTextHelper.addText then
-                HaloTextHelper.addText(character, coloredText, "[br/]")
-            end
-        end)
-    end
-end
-
--- Client callback invoked by shared ISDropWorldItemAction:isValid() when placement is blocked
-function ClutterLimiter.onClientClutterBlocked(action, chr, reason)
-    logger.Debug("ClutterLimiter: onClientClutterBlocked")
-
+--- OnClientClutterBlocked handles client-side UI feedback and server logging when placing a world item is blocked due to clutter limits.
+--- @param action ISDropWorldItemAction The drop world item action instance that was blocked (contains target square `sq`, `item`, and deduplication flag `_ldClutterLogged`).
+--- @param character IsoPlayer The player character attempting to drop or place the item.
+--- @param reason string The block reason identifier (e.g., `"TileLimit"` or `"SafehouseLimit"`), used to select the localized halo text and log entry.
+function ClutterLimiter.OnClientClutterBlocked(action, character, reason)
     if not action or action._ldClutterLogged then return end
     action._ldClutterLogged = true
 
-    if chr then
+    if character then
         local textKey = (reason == "TileLimit") and "IGUI_ClutterLimiter_ClutterLimit_Tile" or "IGUI_ClutterLimiter_ClutterLimit_Safehouse"
-        ClutterLimiter.addHaloText(chr, getText(textKey), false)
+        openutils.AddHaloText(character, getText(textKey), false)
     end
 
-    if isClient() and chr and action.sq then
-        sendClientCommand(chr, "ServerTweaker", "LogClutterBlock", {
+    if isClient() and character and action.sq then
+        sendClientCommand(character, "ServerTweaker", "LogClutterBlock", {
             reason = reason or "Unknown",
             item = action.item and action.item:getFullType() or "Unknown",
             x = action.sq:getX(),
@@ -363,16 +149,10 @@ function ClutterLimiter.onClientClutterBlocked(action, chr, reason)
     end
 end
 
+--- OnGameStart initializes client and shared hooks on game start by wrapping ISPlace3DItemCursor:isValid and
+--- ISDropWorldItemAction:isValid to enforce clutter limits and trigger client feedback when item placement is blocked.
 function ClutterLimiter.OnGameStart()
     logger.Debug("ClutterLimiter: initClientHooks")
-
-    if pcall and require then
-        logger.Debug("ClutterLimiter: initClientHooks: pcall and require")
-
-        if not ISPlace3DItemCursor then pcall(require, "BuildingObjects/ISPlace3DItemCursor") end
-        if not ISDropWorldItemAction then pcall(require, "TimedActions/ISDropWorldItemAction") end
-        if not ISChat then pcall(require, "Chat/ISChat") end
-    end
 
     -- Hook 3D Cursor validation to turn cursor red when limits are exceeded (uses 500ms safehouse cache)
     if ISPlace3DItemCursor then
@@ -397,7 +177,7 @@ function ClutterLimiter.OnGameStart()
 
             local character = self.chr or self.character or (self.player and getSpecificPlayer(self.player)) or getPlayer()
 
-            local canPlace = ClutterLimiter.canPlaceItem(character, square, true)
+            local canPlace = ClutterLimiter.CanPlaceItem(character, square, true)
             if not canPlace then
                 return false
             end
@@ -423,14 +203,11 @@ function ClutterLimiter.OnGameStart()
             end
 
             if self.isPlaceItem and self.sq then
-                local onServer = isServer and isServer()
-                local chr = self.character or self.chr or ((not onServer) and getPlayer and getPlayer()) or nil
-                local canPlace, reason = ClutterLimiter.canPlaceItem(chr, self.sq, not onServer)
-                if not canPlace then
-                    if (not onServer) and ClutterLimiter.onClientClutterBlocked then
-                        ClutterLimiter.onClientClutterBlocked(self, chr, reason)
-                    end
+                local character = self.character or self.chr or getPlayer()
 
+                local canPlace, reason = ClutterLimiter.CanPlaceItem(character, self.sq, true)
+                if not canPlace then
+                    ClutterLimiter.OnClientClutterBlocked(self, character, reason)
                     return false
                 end
             end
@@ -440,7 +217,9 @@ function ClutterLimiter.OnGameStart()
     end
 end
 
--- Chat command support: /clutter scan and /clutter pack
+--- AddChatCommands wraps ISChat:onCommandEntered to intercept and handle admin
+--- `/clutter scan` and `/clutter pack` chat commands, forwarding requests to the
+--- server and clearing the chat input.
 function ClutterLimiter.AddChatCommands()
     if not ISChat then
         return
@@ -462,7 +241,7 @@ function ClutterLimiter.AddChatCommands()
 
             logger.Debug("ClutterLimiter: ISChat:onCommandEntered: is clutter")
 
-            if ClutterLimiter.isPlayerAdmin(character) then
+            if ClutterLimiterShared.IsPlayerAdmin(character) then
                 logger.Debug("ClutterLimiter: ISChat:onCommandEntered: is admin")
 
                 local trimmed = string.trim(text)
@@ -492,7 +271,7 @@ function ClutterLimiter.AddChatCommands()
                             y = sh:getY()
                         })
                     elseif character then
-                        ClutterLimiter.addHaloText(character, getText("IGUI_ClutterLimiter_NoSafehouse"), false)
+                        openutils.AddHaloText(character, getText("IGUI_ClutterLimiter_NoSafehouse"), false)
                     end
 
                     if chat and chat.unfocus then
@@ -514,11 +293,11 @@ function ClutterLimiter.AddChatCommands()
     end
 end
 
---- onFillWorldObjectContextMenu adds ClutterLimiter admin options to context menu
-function ClutterLimiter.onFillWorldObjectContextMenu(playerNum, context, worldobjects, test)
+--- OnFillWorldObjectContextMenu adds ClutterLimiter admin options to context menu.
+function ClutterLimiter.OnFillWorldObjectContextMenu(playerNum, context, worldobjects, test)
     if test then return end
     local playerObj = getSpecificPlayer(playerNum)
-    if not ClutterLimiter.isPlayerAdmin(playerObj) then
+    if not ClutterLimiterShared.IsPlayerAdmin(playerObj) then
         return
     end
 
@@ -555,8 +334,12 @@ function ClutterLimiter.onFillWorldObjectContextMenu(playerNum, context, worldob
     end
 end
 
--- Server command feedback listener on client
-function ClutterLimiter.onServerCommand(module, command, args)
+--- OnServerCommand handles incoming server commands for the "ServerTweaker" module to display clutter
+--- scan reports and safehouse packing feedback in chat and floating halo text.
+--- @param module string The mod or module identifier of the incoming server command (filtered for "ServerTweaker").
+--- @param command string The command name to process ("ClutterScanReport" or "PackClutterFeedback").
+--- @param args table|nil Payload data sent from the server containing scan entries or packing status details.
+function ClutterLimiter.OnServerCommand(module, command, args)
     if module ~= "ServerTweaker" then return end
 
     local character = getPlayer()
@@ -621,9 +404,9 @@ function ClutterLimiter.onServerCommand(module, command, args)
 
             if haloText ~= "" then
                 if args.success then
-                    ClutterLimiter.addHaloText(character, haloText, true)
+                    openutils.AddHaloText(character, haloText, true)
                 else
-                    ClutterLimiter.addHaloText(character, haloText, false)
+                    openutils.AddHaloText(character, haloText, false)
                 end
             end
 
@@ -634,21 +417,19 @@ function ClutterLimiter.onServerCommand(module, command, args)
     end
 end
 
+--- init registers client-side event listeners, initializes chat commands, and hooks game start logic once per session.
 function ClutterLimiter.init()
-    if not ClutterLimiter._clientEventsHooked then
-        ClutterLimiter._clientEventsHooked = true
-
-        if Events and Events.OnFillWorldObjectContextMenu then
-            Events.OnFillWorldObjectContextMenu.Add(ClutterLimiter.onFillWorldObjectContextMenu)
-        end
-
-        if Events and Events.OnServerCommand then
-            Events.OnServerCommand.Add(ClutterLimiter.onServerCommand)
-        end
-
-        ClutterLimiter.AddChatCommands()
-        Events.OnGameStart.Add(ClutterLimiter.OnGameStart)
+    if ClutterLimiter._clientEventsHooked then
+        return
     end
+
+    ClutterLimiter._clientEventsHooked = true
+
+    Events.OnFillWorldObjectContextMenu.Add(ClutterLimiter.OnFillWorldObjectContextMenu)
+    Events.OnServerCommand.Add(ClutterLimiter.OnServerCommand)
+    Events.OnGameStart.Add(ClutterLimiter.OnGameStart)
+
+    ClutterLimiter.AddChatCommands()
 end
 
 ClutterLimiter.init()

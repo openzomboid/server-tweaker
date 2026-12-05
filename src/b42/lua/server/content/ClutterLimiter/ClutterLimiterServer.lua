@@ -6,12 +6,6 @@
 
 local logger = ConsoleLogger.new()
 
-local STRICT_ADMIN_ROLES = {
-    ["admin"] = true,
-    ["moderator"] = true,
-    ["gm"] = true,
-}
-
 local playerRateState = {}
 local playerRateCount = 0
 
@@ -38,6 +32,11 @@ local BLOCKED_PACK_CONTAINER_TYPES = {
     ["composter"] = true,
 }
 
+--- isSafePackTarget determines whether a world object and its item container are valid, safe storage targets for
+--- automatically packing excess clutter items.
+--- @param obj IsoObject The world object housing the container, checked to exclude bodies, vehicles, appliances, mannequins, composters, and world inventory items.
+--- @param cont ItemContainer The specific item container being evaluated against the blocked container types blacklist.
+--- @return boolean isSafe True if the container is safe to pack items into, false otherwise.
 local function isSafePackTarget(obj, cont)
     if not obj or not cont then return false end
 
@@ -60,6 +59,10 @@ local function isSafePackTarget(obj, cont)
     return true
 end
 
+--- getPlayerRateKey constructs a unique string identifier for a character by combining their SteamID and username
+--- for rate-limiting tracking.
+--- @param character IsoGameCharacter The player character object whose SteamID and username are extracted.
+--- @return string key A composite identifier formatted as `"steamID:username"`, or `"unknown"` if the character is nil.
 local function getPlayerRateKey(character)
     if not character then return "unknown" end
 
@@ -70,6 +73,11 @@ local function getPlayerRateKey(character)
     return steam .. ":" .. name
 end
 
+--- sanitizeLogToken converts a value to a string, replaces control characters with spaces, and truncates it to a
+--- maximum length for safe logging.
+--- @param val any The input value to format as a log token (defaults to `"unknown"` if nil).
+--- @param maxLen number The maximum allowed character length of the resulting string.
+--- @return string token The sanitized and truncated string safe for log output.
 local function sanitizeLogToken(val, maxLen)
     local s = tostring(val or "unknown")
     s = s:gsub("[%c]", " ")
@@ -83,7 +91,8 @@ end
 
 ClutterLimiterServer = {}
 
---- Unified audit logger for ClutterLimiter
+--- log writes a debug log message prefixed with "ClutterLimiter:" and optionally outputs it to a dedicated
+--- server log file category via writeLog.
 --- Writes to print/DebugLog always; writes to native Zomboid/Logs/*_<logCategory>.txt only when logCategory is provided.
 --- Respects Log Extender domain priority by keeping item.txt focused on item/container events.
 --- @param text string
@@ -102,154 +111,9 @@ function ClutterLimiterServer.log(text, logCategory)
     end
 end
 
---- Unified sandbox option getter with safe fallbacks
---- @param name string
---- @param defaultVal any
---- @return any
-function ClutterLimiterServer.getOption(name, defaultVal)
-    if SandboxVars and SandboxVars.ServerTweaker and SandboxVars.ServerTweaker[name] ~= nil then
-        return SandboxVars.ServerTweaker[name]
-    end
-
-    if getSandboxOptions and getSandboxOptions() then
-        local opt = getSandboxOptions():getOptionByName("ServerTweaker." .. name)
-        if opt and opt.getValue then
-            return opt:getValue()
-        end
-    end
-
-    return defaultVal
-end
-
---- Check if a character has administrative permissions (Admin, Moderator, and GM; observers and users are denied)
---- @param character IsoPlayer|IsoGameCharacter
---- @return boolean
-function ClutterLimiterServer.isPlayerAdmin(character)
-    if not character then return false end
-    if not ClutterLimiterServer.getOption("AdminImmunity", true) then
-        return false
-    end
-
-    -- In single-player, allow only if debug mode is active
-    if not isClient() and not isServer() then
-        if getCore() and getCore().getDebug and getCore():getDebug() then
-            return true
-        end
-        return false
-    end
-
-    -- Strict check on IsoPlayer access level (strictly admin and moderator)
-    if character.getAccessLevel then
-        local lvl = string.lower(tostring(character:getAccessLevel() or ""))
-        if STRICT_ADMIN_ROLES[lvl] then
-            return true
-        end
-    end
-
-    -- Build 42 role object check
-    if character.getRole and character:getRole() then
-        local role = character:getRole()
-        local rName = role.getName and string.lower(tostring(role:getName() or ""))
-        if STRICT_ADMIN_ROLES[rName] then
-            return true
-        end
-    end
-
-    -- Client local character fallback (no isAdmin() to ensure GMs and overseers are strictly blocked)
-    if isClient() and not isServer() then
-        if getAccessLevel then
-            local ok, lvl = pcall(getAccessLevel)
-            if ok and lvl and STRICT_ADMIN_ROLES[string.lower(tostring(lvl))] then
-                return true
-            end
-        end
-    end
-
-    return false
-end
-
---- Check whether an IsoWorldInventoryObject is a permanently placed 3D item
---- (Placed items have IgnoreRemoveSandbox == true in vanilla PZ)
---- Discarded/dropped items awaiting vanilla floor despawn return false.
---- @param wObj IsoWorldInventoryObject
---- @return boolean
-function ClutterLimiterServer.isPlacedWorldObject(wObj)
-    if not wObj then return false end
-
-    if wObj.isIgnoreRemoveSandbox then
-        local ok, isIgnored = pcall(function() return wObj:isIgnoreRemoveSandbox() end)
-        if ok and isIgnored then
-            return true
-        end
-    end
-
-    if wObj.isExtendedPlacement then
-        local ok, ext = pcall(function() return wObj:isExtendedPlacement() end)
-        if ok and ext then
-            return true
-        end
-    end
-
-    if wObj.isSurfaceOffset then
-        local ok, surf = pcall(function() return wObj:isSurfaceOffset() end)
-        if ok and surf then
-            return true
-        end
-    end
-
-    return false
-end
-
---- Count 3D placed world inventory objects across an entire safehouse (ignores dropped trash)
---- Supports optional maxLimit for fast O(limit) early exit during placement checks.
---- @param sh SafeHouse
---- @param maxLimit number|nil
---- @return number
-function ClutterLimiterServer.countSafehouseClutter(sh, maxLimit)
-    if not sh then return 0 end
-
-    local cell = getCell()
-    if not cell then return 0 end
-
-    local minX = sh:getX()
-    local maxX = minX + sh:getW() - 1
-    local minY = sh:getY()
-    local maxY = minY + sh:getH() - 1
-
-    local count = 0
-
-    for x = minX, maxX do
-        for y = minY, maxY do
-            for z = 0, 7 do
-                local sq = cell:getGridSquare(x, y, z)
-
-                if sq then
-                    local wObjs = sq:getWorldObjects()
-
-                    if wObjs and wObjs:size() > 0 then
-                        for i = 0, wObjs:size() - 1 do
-                            local wObj = wObjs:get(i)
-
-                            if ClutterLimiterServer.isPlacedWorldObject(wObj) then
-                                count = count + 1
-
-                                if maxLimit and count >= maxLimit then
-                                    return count
-                                end
-                            end
-                        end
-                    end
-                end
-            end
-        end
-    end
-
-    return count
-end
-
---- Scan all loaded safehouses on the server and return clutter counts
+--- ScanAllSafehousesClutter scans all loaded safehouses on the server and return clutter counts.
 --- @return table
-function ClutterLimiterServer.scanAllSafehousesClutter()
+function ClutterLimiterServer.ScanAllSafehousesClutter()
     local report = {}
 
     if not SafeHouse or not SafeHouse.getSafehouseList then
@@ -265,7 +129,7 @@ function ClutterLimiterServer.scanAllSafehousesClutter()
         local sh = type(shList.get) == "function" and shList:get(i) or shList[i + 1]
 
         if sh then
-            local clutterCount = ClutterLimiterServer.countSafehouseClutter(sh)
+            local clutterCount = ClutterLimiterShared.CountSafehouseClutter(sh)
 
             if clutterCount > 0 then
                 table.insert(report, {
@@ -284,13 +148,13 @@ function ClutterLimiterServer.scanAllSafehousesClutter()
     return report
 end
 
---- Pack excess 3D world items in a safehouse into existing storage containers
+--- PackSafehouseClutter packs excess 3D world items in a safehouse into existing storage containers.
 --- @param sh SafeHouse
 --- @param adminPlayer IsoPlayer|nil
 --- @return boolean success
 --- @return table statusData
 --- @return number packedCount
-function ClutterLimiterServer.packSafehouseClutter(sh, adminPlayer)
+function ClutterLimiterServer.PackSafehouseClutter(sh, adminPlayer)
     if not sh then
         return false, { status = "no_safehouse" }, 0
     end
@@ -314,26 +178,30 @@ function ClutterLimiterServer.packSafehouseClutter(sh, adminPlayer)
             for z = 0, 7 do
                 local sq = cell:getGridSquare(x, y, z)
                 if sq then
-                    -- 1. Find 3D placed world items (ignore regular dropped items awaiting despawn)
+                    -- Find 3D placed world items (ignore regular dropped items awaiting despawn)
                     local wObjs = sq:getWorldObjects()
+
                     if wObjs and wObjs:size() > 0 then
                         for i = wObjs:size() - 1, 0, -1 do
                             local wObj = wObjs:get(i)
                             local item = wObj and wObj:getItem()
-                            if item and ClutterLimiterServer.isPlacedWorldObject(wObj) then
+
+                            if item and ClutterLimiterShared.IsPlacedWorldObject(wObj) then
                                 table.insert(worldItems, { sq = sq, wObj = wObj, item = item })
                             end
                         end
                     end
 
-                    -- 2. Find safe storage containers (exclude floor, appliances, vehicles, bodies, mannequins)
+                    -- Find safe storage containers (exclude floor, appliances, vehicles, bodies, mannequins)
                     local objs = sq:getObjects()
                     if objs and objs:size() > 0 then
                         for i = 0, objs:size() - 1 do
                             local obj = objs:get(i)
+
                             if obj and obj.getContainerCount then
                                 for c = 0, obj:getContainerCount() - 1 do
                                     local cont = obj:getContainerByIndex(c)
+
                                     if isSafePackTarget(obj, cont) then
                                         table.insert(availableContainers, { obj = obj, container = cont })
                                     end
@@ -346,8 +214,8 @@ function ClutterLimiterServer.packSafehouseClutter(sh, adminPlayer)
         end
     end
 
+    local maxAllowed = ClutterLimiterShared.GetOption("MaxItemsPerSafehouse", ClutterLimiterShared.DefaultMaxItemsPerSafehouse)
     local totalItems = #worldItems
-    local maxAllowed = ClutterLimiterServer.getOption("MaxItemsPerSafehouse", 80)
 
     if totalItems <= maxAllowed then
         return true, {
@@ -405,15 +273,19 @@ function ClutterLimiterServer.packSafehouseClutter(sh, adminPlayer)
                 pcall(function()
                     sq:transmitRemoveItemFromSquare(wObj)
                 end)
+
                 pcall(function()
                     sq:removeWorldObject(wObj)
                 end)
+
                 pcall(function()
                     item:setWorldItem(nil)
                 end)
+
                 pcall(function()
                     targetCont.container:setDrawDirty(true)
                 end)
+
                 touchedContainers[targetCont] = true
                 pcall(function()
                     sq:RecalcProperties()
@@ -421,28 +293,14 @@ function ClutterLimiterServer.packSafehouseClutter(sh, adminPlayer)
 
                 packedCount = packedCount + 1
 
+                pcall(function()
+                    sendAddItemToContainer(targetCont.container, item)
+                end)
+
                 ClutterLimiterServer.log(string.format("[AUTO_PACK_ITEM] Moved '%s' (ID: %d) from floor at (%d,%d,%d) into container '%s' in safehouse '%s'", itemType, itemId, sq:getX(), sq:getY(), sq:getZ(), tostring(targetCont.container:getType() or "container"), shTitle), "item")
             else
                 ClutterLimiterServer.log(string.format("[AUTO_PACK_ERROR] Failed to add item '%s' to container: %s", itemType, tostring(errAdd)), "admin")
             end
-        end
-    end
-
-    -- Synchronize modified containers over network (single sync packet per container)
-    for cInfo, _ in pairs(touchedContainers) do
-        if cInfo.container then
-            pcall(function()
-                cInfo.container:setDrawDirty(true)
-
-                cInfo.container:setExplored(true)
-                cInfo.container:setHasBeenLooted(true)
-            end)
-        end
-
-        if isServer() and GameServer and GameServer.sendItemsInContainer and cInfo.obj and cInfo.container then
-            pcall(function()
-                GameServer.sendItemsInContainer(cInfo.obj, cInfo.container)
-            end)
         end
     end
 
@@ -461,7 +319,13 @@ function ClutterLimiterServer.packSafehouseClutter(sh, adminPlayer)
     }, packedCount
 end
 
-function ClutterLimiterServer.onClientCommand(module, command, character, args)
+--- OnClientCommand processes incoming client commands for the "ServerTweaker" module on the server, handling admin
+--- clutter scans, rate-limited placement block logging, and admin safehouse clutter packing requests.
+--- @param module string The mod or module identifier of the incoming client command (filtered for "ServerTweaker").
+--- @param command string The command name to execute ("ScanClutter", "LogClutterBlock", or "PackSafehouseClutter").
+--- @param character IsoPlayer The player character who sent the command, used for permission checks, rate-limiting, and distance validation.
+--- @param args table|nil Payload parameters passed from the client (e.g., coordinates, item type, block reason, or safehouse identifier).
+function ClutterLimiterServer.OnClientCommand(module, command, character, args)
     if not character then return end
 
     if module ~= "ServerTweaker" then return end
@@ -483,14 +347,14 @@ function ClutterLimiterServer.onClientCommand(module, command, character, args)
     end
 
     if command == "ScanClutter" then
-        logger.Debug("ClutterLimiter: onClientCommand: ScanClutter")
+        logger.Debug("ClutterLimiter: OnClientCommand: ScanClutter")
 
-        if not ClutterLimiterServer.isPlayerAdmin(character) then
+        if not ClutterLimiterShared.IsPlayerAdmin(character) then
             ClutterLimiterServer.log(string.format("Player %s attempted unauthorized ScanClutter", tostring(character:getUsername())), "admin")
             return
         end
 
-        local report = ClutterLimiterServer.scanAllSafehousesClutter()
+        local report = ClutterLimiterServer.ScanAllSafehousesClutter()
         local adminName = character and character:getUsername() or "Unknown"
         -- SteamID is incorrect. TODO: Find a way to get real SteamID
         local adminSteam = character and character.getSteamID and character:getSteamID() or "no-steamid"
@@ -504,13 +368,13 @@ function ClutterLimiterServer.onClientCommand(module, command, character, args)
             triggerEvent("OnServerCommand", "ServerTweaker", "ClutterScanReport", { safehouses = report })
         end
     elseif command == "LogClutterBlock" then
-        logger.Debug("ClutterLimiter: onClientCommand: LogClutterBlock")
+        logger.Debug("ClutterLimiter: OnClientCommand: LogClutterBlock")
 
-        if not ClutterLimiterServer.getOption("EnableClutterLimiter", true) then
+        if not ClutterLimiterShared.GetOption("EnableClutterLimiter", true) then
             return
         end
 
-        if ClutterLimiterServer.isPlayerAdmin(character) then
+        if ClutterLimiterShared.IsPlayerAdmin(character) then
             return
         end
 
@@ -546,7 +410,7 @@ function ClutterLimiterServer.onClientCommand(module, command, character, args)
 
         ClutterLimiterServer.log(string.format("[CLUTTER_BLOCK] Player '%s' [%s] blocked from placing '%s' at (%d, %d, %d). Reason: %s limit reached.", pName, pSteam, safeItem, tx, ty, tz, safeReason), "item")
     elseif command == "PackSafehouseClutter" then
-        if not ClutterLimiterServer.isPlayerAdmin(character) then
+        if not ClutterLimiterShared.IsPlayerAdmin(character) then
             ClutterLimiterServer.log(string.format("Player %s attempted unauthorized PackSafehouseClutter", tostring(character:getUsername())), "admin")
             return
         end
@@ -584,7 +448,7 @@ function ClutterLimiterServer.onClientCommand(module, command, character, args)
         end
 
         if sh then
-            local success, resultData, count = ClutterLimiterServer.packSafehouseClutter(sh, character)
+            local success, resultData, count = ClutterLimiterServer.PackSafehouseClutter(sh, character)
             resultData.success = success
             resultData.count = count
 
@@ -605,8 +469,9 @@ function ClutterLimiterServer.onClientCommand(module, command, character, args)
     end
 end
 
+--- init registers the server-side OnClientCommand event listener to handle incoming ClutterLimiter client requests.
 function ClutterLimiterServer.init()
-    Events.OnClientCommand.Add(ClutterLimiterServer.onClientCommand)
+    Events.OnClientCommand.Add(ClutterLimiterServer.OnClientCommand)
 end
 
 ClutterLimiterServer.init()
