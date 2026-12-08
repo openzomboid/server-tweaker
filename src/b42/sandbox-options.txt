@@ -56,13 +56,6 @@ option ServerTweaker.ElevatedStaffPermissions {
   translation = ElevatedStaffPermissions
 }
 
-option ServerTweaker.BrushToolFix {
-  type        = boolean,
-  default     = false,
-  page        = ServerTweaker,
-  translation = BrushToolFix
-}
-
 option ServerTweaker.EnhancedOverlay {
   type        = boolean,
   default     = false,

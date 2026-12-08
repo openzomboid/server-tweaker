@@ -16,6 +16,9 @@ Server Tweaker contains careful edits that do not affect significant game mechan
 * [ClientOptions.lua](src/b42/lua/client/clientutils/ClientOptions/ClientOptions.lua) - Allows you to add client-side checkboxes to the UserPanel, allowing you to display your mods settings there so players can toggle them without having to go to the game's settings menu.
 * [openutils.lua](src/b42/lua/shared/openutils/openutils.lua) - Swiss Army Knife with different functions.
 
+## Documentation
+- [Clutter Limiter](docs/EN/modules/ClutterLimiter.md) - 3D Item Density Control.
+
 ## Server Sandbox Options
 * **HighlightSafehouse** `(default=true)` - Shows color highlight of area of players Safehouse to members. If the HighlightSafehouse option is enabled in the server sandbox settings, then the same setting becomes available to the player in the client settings. Each player will be able to choose for himself whether to highlight the territory or not.
 * **ShowCoordinates** (default=true)` - Adds coordinates to the character view interface (J). The player must have any watch that displays the date.
@@ -36,7 +39,7 @@ Server Tweaker contains careful edits that do not affect significant game mechan
 * **MapSatelliteView** `(default=true)` - Add satellite view to map.
 
 ## Compatibility
-Game version: Build 44.20+ (Multiplayer)  
+Game version: Build 42.20+ (Multiplayer)  
 There is practically no rough patching in the mod with a complete replacement of the vanilla functions code, so good compatibility with all mods from the workshop is assumed. The mod is compatible with existing saves and safe for remove.
 
 ## Translations
