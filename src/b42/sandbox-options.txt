@@ -105,34 +105,34 @@ option ServerTweaker.EnableClutterLimiter {
   translation = EnableClutterLimiter,
 }
 
-option ServerTweaker.ClutterLimitProtectedZonesOnly {
+option ServerTweaker.ClutterLimiterProtectedZonesOnly {
   type        = boolean,
   default     = true,
   page        = ServerTweaker,
-  translation = ClutterLimitProtectedZonesOnly,
+  translation = ClutterLimiterProtectedZonesOnly,
 }
 
-option ServerTweaker.MaxItemsPerTile {
+option ServerTweaker.ClutterLimiterMaxItemsPerTile {
   type        = integer,
   min         = 1,
   max         = 20,
   default     = 4,
   page        = ServerTweaker,
-  translation = MaxItemsPerTile,
+  translation = ClutterLimiterMaxItemsPerTile,
 }
 
-option ServerTweaker.MaxItemsPerSafehouse {
+option ServerTweaker.ClutterLimiterMaxItemsPerSafehouse {
   type        = integer,
   min         = 10,
   max         = 1000,
   default     = 80,
   page        = ServerTweaker,
-  translation = MaxItemsPerSafehouse,
+  translation = ClutterLimiterMaxItemsPerSafehouse,
 }
 
-option ServerTweaker.AdminImmunity {
+option ServerTweaker.ClutterLimiterAdminImmunity {
   type        = boolean,
   default     = true,
   page        = ServerTweaker,
-  translation = AdminImmunity,
+  translation = ClutterLimiterAdminImmunity,
 }

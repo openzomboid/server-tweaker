@@ -89,17 +89,17 @@ function ClutterLimiter.CanPlaceItem(character, sq, allowCache)
 
     if not sq then return true, nil end
 
-    -- Scope check: if ClutterLimitProtectedZonesOnly is enabled (default = true),
+    -- Scope check: if ClutterLimiterProtectedZonesOnly is enabled (default = true),
     -- limits apply ONLY inside Safehouses and LD_CustomLocations public zones.
     -- In the open world, placement is unrestricted.
-    if ClutterLimiterShared.GetOption("ClutterLimitProtectedZonesOnly", true) then
+    if ClutterLimiterShared.GetOption("ClutterLimiterProtectedZonesOnly", true) then
         if not openutils.IsProtectedZone(sq) then
             return true, nil
         end
     end
 
     -- Check tile density limit (default 4 items)
-    local maxPerTile = ClutterLimiterShared.GetOption("MaxItemsPerTile", ClutterLimiterShared.DefaultMaxItemsPerTile)
+    local maxPerTile = ClutterLimiterShared.GetOption("ClutterLimiterMaxItemsPerTile", ClutterLimiterShared.DefaultClutterLimiterMaxItemsPerTile)
     local tileCount = ClutterLimiter.CountTileClutter(sq)
 
     if tileCount >= maxPerTile then
@@ -111,10 +111,10 @@ function ClutterLimiter.CanPlaceItem(character, sq, allowCache)
         local sh = SafeHouse.getSafeHouse(sq)
 
         if sh then
-            local maxPerSh = ClutterLimiterShared.GetOption("MaxItemsPerSafehouse", ClutterLimiterShared.DefaultMaxItemsPerSafehouse)
+            local maxPerSh = ClutterLimiterShared.GetOption("ClutterLimiterMaxItemsPerSafehouse", ClutterLimiterShared.DefaultClutterLimiterMaxItemsPerSafehouse)
             local shCount = ClutterLimiter.GetSafehouseClutterCached(sh, maxPerSh, allowCache)
 
-            logger.Debug("ClutterLimiter: CanPlaceItem: MaxItemsPerSafehouse = " .. tostring(maxPerSh))
+            logger.Debug("ClutterLimiter: CanPlaceItem: ClutterLimiterMaxItemsPerSafehouse = " .. tostring(maxPerSh))
 
             if shCount >= maxPerSh then
                 return false, "SafehouseLimit"

@@ -218,7 +218,7 @@ function ClutterLimiterServer.PackSafehouseClutter(sh, adminPlayer)
         end
     end
 
-    local maxAllowed = ClutterLimiterShared.GetOption("MaxItemsPerSafehouse", ClutterLimiterShared.DefaultMaxItemsPerSafehouse)
+    local maxAllowed = ClutterLimiterShared.GetOption("ClutterLimiterMaxItemsPerSafehouse", ClutterLimiterShared.DefaultClutterLimiterMaxItemsPerSafehouse)
     local totalItems = #worldItems
 
     if totalItems <= maxAllowed then

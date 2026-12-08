@@ -11,8 +11,8 @@ local STRICT_ADMIN_ROLES = {
 }
 
 ClutterLimiterShared = {
-    DefaultMaxItemsPerTile = 4,
-    DefaultMaxItemsPerSafehouse = 80
+    DefaultClutterLimiterMaxItemsPerTile = 4,
+    DefaultClutterLimiterMaxItemsPerSafehouse = 80
 }
 
 --- GetOption retrieves a sandbox configuration option value for the ServerTweaker module, falling back to
@@ -41,7 +41,7 @@ end
 --- @return boolean
 function ClutterLimiterShared.IsPlayerAdmin(character)
     if not character then return false end
-    if not ClutterLimiterShared.GetOption("AdminImmunity", true) then
+    if not ClutterLimiterShared.GetOption("ClutterLimiterAdminImmunity", true) then
         return false
     end
 
