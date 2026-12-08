@@ -6,7 +6,8 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Added
-- Added Clutter Limiter (WIP)
+- Added Clutter Limiter
+- Added online players server side cache. This is needed to save players' steamIDs.
 
 ## [v0.8.0] - 2026-09-29
 ### Fixed
