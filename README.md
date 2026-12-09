@@ -15,9 +15,14 @@ Server Tweaker contains careful edits that do not affect significant game mechan
 * [OptionsStorage.lua](src/b42/lua/shared/openutils/OptionsStorage/OptionsStorage.lua) - Wraps Project Zomboid's native Java File I/O Streams to create an isolated, lightweight key-value configuration reader and writer. It parses and formats raw plain-text .ini data documents saved directly into the 'C:\Users\Username\Zomboid\Lua\' system user directories.
 * [ClientOptions.lua](src/b42/lua/client/clientutils/ClientOptions/ClientOptions.lua) - Allows you to add client-side checkboxes to the UserPanel, allowing you to display your mods settings there so players can toggle them without having to go to the game's settings menu.
 * [openutils.lua](src/b42/lua/shared/openutils/openutils.lua) - Swiss Army Knife with different functions.
+* [OnlinePlayersCache.lua](src/b42/lua/server/serverutils/OnlinePlayersCache/OnlinePlayersCache.lua) - SteamID cache for online players.
 
 ## Documentation
+### Features
 - [Clutter Limiter](docs/EN/modules/ClutterLimiter.md) - 3D Item Density Control.
+
+## Modules
+- [OnlinePlayersCache.md](docs/EN/utils/OnlinePlayersCache.md) - SteamID cache for online players.
 
 ## Server Sandbox Options
 * **HighlightSafehouse** `(default=true)` - Shows color highlight of area of players Safehouse to members. If the HighlightSafehouse option is enabled in the server sandbox settings, then the same setting becomes available to the player in the client settings. Each player will be able to choose for himself whether to highlight the territory or not.

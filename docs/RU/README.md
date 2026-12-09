@@ -10,7 +10,11 @@ TBD
 TBD
 
 ## Documentation
+### Features
 - [Clutter Limiter](modules/ClutterLimiter.md) - Контроль плотности 3D-предметов.
+
+## Modules
+- [OnlinePlayersCache.md](utils/OnlinePlayersCache.md) - Кэш SteamID онлайн-игроков.
 
 ## Server Sandbox Options
 TBD
