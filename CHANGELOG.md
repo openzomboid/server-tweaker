@@ -5,6 +5,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [v0.9.0] - 2026-12-09
+
 ### Added
 - Added a 3D item density control module for the map (Clutter Limiter). The **Clutter Limiter** module protects the server from FPS drops, lag, and chunk desynchronization when loading player bases. The system tracks the number of 3D items placed in the world using the **"Place Item"** mechanic and prevents safehouses from turning into overloaded storage dumps. You can read more about the module in the [documentation](https://github.com/openzomboid/server-tweaker/tree/master/docs/EN/modules/ClutterLimiter.md).
 - Added the ability to retrieve the accurate SteamID on the server side (useful for mod developers).
@@ -164,7 +166,8 @@ All notable changes to this project will be documented in this file.
 - Added renaming light bulbs to improve sorting (English). Cannot be disabled.
 - Added renaming seeds and seeds packets to improve sorting (English). Cannot be disabled.
 
-[Unreleased]: https://github.com/openzomboid/server-tweaker/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/openzomboid/server-tweaker/compare/v0.9.0...HEAD
+[v0.9.0]: https://github.com/openzomboid/server-tweaker/compare/v0.8.0...v0.9.0
 [v0.8.0]: https://github.com/openzomboid/server-tweaker/compare/v0.7.1...v0.8.0
 [v0.7.1]: https://github.com/openzomboid/server-tweaker/compare/v0.7.0...v0.7.1
 [v0.7.0]: https://github.com/openzomboid/server-tweaker/compare/v0.6.1...v0.7.0
