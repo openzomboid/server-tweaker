@@ -168,18 +168,13 @@ if isClient() then
     --- @param args table|nil Optional payload table sent by the server.
     local function onServerCommand(module, command, args)
         if module == "ServerTweaker" and command == "AckSteamID" then
-            local player = getPlayer()
-            local username = player and player.getUsername and player:getUsername()
-            if username then
-                isConfirmed = true
-            end
+            isConfirmed = true
         end
     end
 
     --- onCreatePlayer periodically transmits the local player's SteamID to the server upon spawn until acknowledged or retry limit is reached.
     --- @param playerIndex number The local player slot index (0 for primary player).
-    --- @param character IsoPlayer The newly created local player character.
-    local function onCreatePlayer(playerIndex, character)
+    local function onCreatePlayer(playerIndex)
         isConfirmed = false
 
         local attempts = 0
@@ -187,10 +182,9 @@ if isClient() then
         local ticker = {}
 
         ticker.OnTick = function()
-            local player = getSpecificPlayer and getSpecificPlayer(playerIndex) or getPlayer()
-            if not player then return end
+            local character = getSpecificPlayer and getSpecificPlayer(playerIndex) or getPlayer()
+            if not character then return end
 
-            local username = player.getUsername and player:getUsername() or nil
             if isConfirmed or attempts >= CLIENT_MAX_RETRIES then
                 logger.Debug("OnlinePlayersCache: remove onCreatePlayer ticker on " .. tostring(attempts) .. " attempt")
                 Events.OnTick.Remove(ticker.OnTick)
@@ -208,7 +202,7 @@ if isClient() then
 
             local steamID = getCurrentUserSteamID()
             if isClient() and steamID then
-                sendClientCommand(player, "ServerTweaker", "RegisterSteamID", { steamID = steamID })
+                sendClientCommand(character, "ServerTweaker", "RegisterSteamID", { steamID = steamID })
             end
         end
 
