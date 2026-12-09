@@ -160,7 +160,7 @@ if isClient() then
     local CLIENT_RETRY_INTERVAL_MS = 2000
     local CLIENT_MAX_RETRIES = 10
 
-    local confirmedPlayers = {}
+    local isConfirmed = false
 
     --- onServerCommand listens for AckSteamID responses from the server to mark the local player's SteamID registration as confirmed.
     --- @param module string The command module identifier (filtered for "ServerTweaker").
@@ -171,7 +171,7 @@ if isClient() then
             local player = getPlayer()
             local username = player and player.getUsername and player:getUsername()
             if username then
-                confirmedPlayers[username] = true
+                isConfirmed = true
             end
         end
     end
@@ -180,22 +180,21 @@ if isClient() then
     --- @param playerIndex number The local player slot index (0 for primary player).
     --- @param character IsoPlayer The newly created local player character.
     local function onCreatePlayer(playerIndex, character)
+        isConfirmed = false
+
         local attempts = 0
         local lastSendMs = 0
         local ticker = {}
-
-        local initialName = character and character.getUsername and character:getUsername()
-        if initialName then
-            confirmedPlayers[initialName] = nil
-        end
 
         ticker.OnTick = function()
             local player = getSpecificPlayer and getSpecificPlayer(playerIndex) or getPlayer()
             if not player then return end
 
             local username = player.getUsername and player:getUsername() or nil
-            if (username and confirmedPlayers[username]) or attempts >= CLIENT_MAX_RETRIES then
+            if isConfirmed or attempts >= CLIENT_MAX_RETRIES then
+                logger.Debug("OnlinePlayersCache: remove onCreatePlayer ticker on " .. tostring(attempts) .. " attempt")
                 Events.OnTick.Remove(ticker.OnTick)
+
                 return
             end
 
