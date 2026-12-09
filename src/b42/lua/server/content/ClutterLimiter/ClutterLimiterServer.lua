@@ -312,7 +312,7 @@ function ClutterLimiterServer.PackSafehouseClutter(sh, adminPlayer)
     local adminName = adminPlayer and adminPlayer:getUsername() or "Console"
     local adminSteam = OnlinePlayersCache.GetSteamID(adminName) or "no-steamid"
 
-    ClutterLimiterServer.log(string.format("[AUTO_PACK] Admin '%s' [%s] packed %d world items into %d containers in safehouse '%s' (Owner: '%s', Coords: %d, %d). Remaining on floor: %d.", adminName, adminSteam, packedCount, #availableContainers, shTitle, tostring(sh:getOwner() or "Unknown"), minX, minY, remainingOnFloor), "admin")
+    ClutterLimiterServer.log(string.format("[AUTO_PACK] '%s' [%s] packed %d world items into %d containers in safehouse '%s' (Owner: '%s', Coords: %d, %d). Remaining on floor: %d.", adminName, adminSteam, packedCount, #availableContainers, shTitle, tostring(sh:getOwner() or "Unknown"), minX, minY, remainingOnFloor), "admin")
 
     return true, {
         status = "success",
@@ -363,7 +363,7 @@ function ClutterLimiterServer.OnClientCommand(module, command, character, args)
         local adminSteam = OnlinePlayersCache.GetSteamID(adminName) or "no-steamid"
         local topInfo = (#report > 0) and string.format("Top: '%s' (%d items)", tostring(report[1].title), report[1].count) or "None"
 
-        ClutterLimiterServer.log(string.format("[ADMIN_SCAN] Admin '%s' [%s] scanned safehouses clutter. Found %d safehouses. %s", adminName, adminSteam, #report, topInfo), "admin")
+        ClutterLimiterServer.log(string.format("[ADMIN_SCAN] '%s' [%s] scanned safehouses clutter. Found %d safehouses. %s", adminName, adminSteam, #report, topInfo), "admin")
 
         if isServer() then
             sendServerCommand(character, "ServerTweaker", "ClutterScanReport", { safehouses = report })
