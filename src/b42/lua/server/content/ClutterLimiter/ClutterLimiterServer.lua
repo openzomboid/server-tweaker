@@ -9,7 +9,6 @@ if not isServer() then return end
 require "serverutils/OnlinePlayersCache/OnlinePlayersCache"
 
 local logger = ConsoleLogger.new()
-local onlinePlayersCache = OnlinePlayersCache.new()
 
 local playerRateState = {}
 local playerRateCount = 0
@@ -72,7 +71,7 @@ local function getPlayerRateKey(character)
     if not character then return "unknown" end
 
     local name = character.getUsername and tostring(character:getUsername() or "") or ""
-    local steam = onlinePlayersCache.GetSteamID(name) or ""
+    local steam = OnlinePlayersCache.GetSteamID(name) or ""
 
     return steam .. ":" .. name
 end
@@ -311,7 +310,7 @@ function ClutterLimiterServer.PackSafehouseClutter(sh, adminPlayer)
     local remainingOnFloor = totalItems - packedCount
 
     local adminName = adminPlayer and adminPlayer:getUsername() or "Console"
-    local adminSteam = onlinePlayersCache.GetSteamID(adminName) or "no-steamid"
+    local adminSteam = OnlinePlayersCache.GetSteamID(adminName) or "no-steamid"
 
     ClutterLimiterServer.log(string.format("[AUTO_PACK] Admin '%s' [%s] packed %d world items into %d containers in safehouse '%s' (Owner: '%s', Coords: %d, %d). Remaining on floor: %d.", adminName, adminSteam, packedCount, #availableContainers, shTitle, tostring(sh:getOwner() or "Unknown"), minX, minY, remainingOnFloor), "admin")
 
@@ -361,7 +360,7 @@ function ClutterLimiterServer.OnClientCommand(module, command, character, args)
 
         local report = ClutterLimiterServer.ScanAllSafehousesClutter()
         local adminName = character and character:getUsername() or "Unknown"
-        local adminSteam = onlinePlayersCache.GetSteamID(adminName) or "no-steamid"
+        local adminSteam = OnlinePlayersCache.GetSteamID(adminName) or "no-steamid"
         local topInfo = (#report > 0) and string.format("Top: '%s' (%d items)", tostring(report[1].title), report[1].count) or "None"
 
         ClutterLimiterServer.log(string.format("[ADMIN_SCAN] Admin '%s' [%s] scanned safehouses clutter. Found %d safehouses. %s", adminName, adminSteam, #report, topInfo), "admin")
@@ -409,7 +408,7 @@ function ClutterLimiterServer.OnClientCommand(module, command, character, args)
         local safeReason = ALLOWED_CLUTTER_REASONS[args.reason] and args.reason or "Limit"
         local safeItem = sanitizeLogToken(args.item, 64)
         local pName = character and character:getUsername() or "Unknown"
-        local pSteam = onlinePlayersCache.GetSteamID(pName) or "no-steamid"
+        local pSteam = OnlinePlayersCache.GetSteamID(pName) or "no-steamid"
 
         ClutterLimiterServer.log(string.format("[CLUTTER_BLOCK] Player '%s' [%s] blocked from placing '%s' at (%d, %d, %d). Reason: %s limit reached.", pName, pSteam, safeItem, tx, ty, tz, safeReason), "item")
     elseif command == "PackSafehouseClutter" then

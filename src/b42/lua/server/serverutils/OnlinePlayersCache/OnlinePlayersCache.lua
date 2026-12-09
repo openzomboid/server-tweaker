@@ -22,152 +22,138 @@ if isServer() then
         return steamID:match("^%d+$") ~= nil
     end
 
-    local lastCleanupMs = 0
-    local storage = nil
+    OnlinePlayersCache = {
+        started = false,
+        lastCleanupMs = 0,
+        players = {}
+    }
 
-    OnlinePlayersCache = OnlinePlayersCache or {}
-
-    --- new creates or returns the singleton OnlinePlayersCache storage instance used to manage Username-to-SteamID mappings on the server.
-    --- @return table storage The singleton cache storage instance exposing public API methods.
-    function OnlinePlayersCache:new()
-        if storage then
-            logger.Debug("OnlinePlayersCache: Cache storage already created")
-            return storage
+    --- GetPlayers returns a shallow copy of the currently cached Username-to-SteamID map to prevent external mutation.
+    --- @return table<string, string> copy A shallow copy of the cached player entries.
+    function OnlinePlayersCache.GetPlayers()
+        local copy = {}
+        for k, v in pairs(OnlinePlayersCache.players) do
+            copy[k] = v
         end
-
-        storage = {
-            started = false,
-            players = {}
-        }
-
-        --- GetPlayers returns a shallow copy of the currently cached Username-to-SteamID map to prevent external mutation.
-        --- @return table<string, string> copy A shallow copy of the cached player entries.
-        function storage.GetPlayers()
-            local copy = {}
-            for k, v in pairs(storage.players) do
-                copy[k] = v
-            end
-            return copy
-        end
-
-        --- addPlayer validates and stores a Username-to-SteamID mapping in the cache.
-        --- @param character IsoPlayer.
-        --- @param steamID string The player's 64-bit SteamID string to associate with the username.
-        --- @return boolean added True if the username and SteamID were valid and stored, false otherwise.
-        local function addPlayer(character, steamID)
-            if not character then return false end
-            if not isValidSteamID(steamID) then return false end
-
-            local username = character.getUsername and character:getUsername() or nil
-            if not username or username == "" then return false end
-
-            local serverDouble = character.getSteamID and character:getSteamID()
-
-            logger.Debug("OnlinePlayersCache: addPlayer", { username = username, steamID = steamID, serverDouble = serverDouble })
-
-            if not serverDouble or serverDouble <= 0 or tonumber(steamID) == serverDouble then
-                storage.players[username] = steamID
-                return true
-            end
-
-            return false
-        end
-
-        --- delPlayer removes a player's cached SteamID entry by username.
-        --- @param username string|nil The username key to remove from the cache.
-        local function delPlayer(username)
-            if username then
-                storage.players[username] = nil
-            end
-        end
-
-        --- GetSteamID retrieves the cached SteamID for a given player username.
-        --- @param username string|nil The player's username to look up.
-        --- @return string|nil steamID The 64-bit SteamID string if found in the cache, or nil otherwise.
-        function storage.GetSteamID(username)
-            if not username or username == "" then return nil end
-            return storage.players[username]
-        end
-
-        --- StartVacuum starts the periodic background cleanup task that purges disconnected players from the cache.
-        function storage.StartVacuum()
-            if storage.started then return end
-            storage.started = true
-            Events.EveryOneMinute.Add(storage.onPeriodicCleanup)
-        end
-
-        --- StopVacuum stops the periodic background cleanup task by unsubscribing from EveryOneMinute.
-        function storage.StopVacuum()
-            if not storage.started then return end
-            storage.started = false
-            Events.EveryOneMinute.Remove(storage.onPeriodicCleanup)
-        end
-
-        --- cleanupOfflinePlayers cross-checks cached usernames against currently connected players and removes entries for players who have disconnected.
-        function storage.cleanupOfflinePlayers()
-            if not isServer() then return end
-
-            local onlinePlayers = getOnlinePlayers and getOnlinePlayers()
-            if not onlinePlayers then return end
-
-            local activeUsernames = {}
-            for i = 0, onlinePlayers:size() - 1 do
-                local p = onlinePlayers:get(i)
-                if p and p.getUsername then
-                    local uName = p:getUsername()
-                    if uName and uName ~= "" then
-                        activeUsernames[uName] = true
-                    end
-                end
-            end
-
-            for cachedUsername, _ in pairs(storage.players) do
-                if not activeUsernames[cachedUsername] then
-                    storage.players[cachedUsername] = nil
-                end
-            end
-        end
-
-        --- onClientCommand handles incoming RegisterSteamID client commands, stores the validated SteamID, and replies with an AckSteamID confirmation.
-        --- @param module string The command module identifier (filtered for "ServerTweaker").
-        --- @param command string The command name (filtered for "RegisterSteamID").
-        --- @param character IsoPlayer The server-side player instance that sent the command.
-        --- @param args table|nil Payload table containing the `steamID` string sent by the client.
-        function storage.onClientCommand(module, command, character, args)
-            if not character or not args then return end
-
-            if module ~= "ServerTweaker" or command ~= "RegisterSteamID" then return end
-
-            if addPlayer(character, args.steamID) and isServer() then
-                sendServerCommand(character, "ServerTweaker", "AckSteamID", {})
-            end
-        end
-
-        --- onPeriodicCleanup throttles and triggers cleanupOfflinePlayers based on CLEANUP_INTERVAL_MS.
-        function storage.onPeriodicCleanup()
-            if not isServer() then return end
-
-            local now = openutils.Now()
-            if now == 0 or (now - lastCleanupMs) >= CLEANUP_INTERVAL_MS then
-                lastCleanupMs = now
-                storage.cleanupOfflinePlayers()
-            end
-        end
-
-        --- init subscribes the cache to OnClientCommand and starts the background offline-player cleanup routine.
-        function storage.init()
-            Events.OnClientCommand.Add(storage.onClientCommand)
-            storage.StartVacuum()
-
-            logger.Debug("OnlinePlayersCache: Created new cache storage")
-        end
-
-        storage.init()
-
-        return storage
+        return copy
     end
 
-    OnlinePlayersCache:new()
+    --- GetSteamID retrieves the cached SteamID for a given player username.
+    --- @param username string|nil The player's username to look up.
+    --- @return string|nil steamID The 64-bit SteamID string if found in the cache, or nil otherwise.
+    function OnlinePlayersCache.GetSteamID(username)
+        if not username or username == "" then return nil end
+        return OnlinePlayersCache.players[username]
+    end
+
+    --- AddPlayer validates and stores a Username-to-SteamID mapping in the cache.
+    --- @param character IsoPlayer.
+    --- @param steamID string The player's 64-bit SteamID string to associate with the username.
+    --- @return boolean added True if the username and SteamID were valid and stored, false otherwise.
+    function OnlinePlayersCache.AddPlayer(character, steamID)
+        if not character then return false end
+        if not isValidSteamID(steamID) then return false end
+
+        local username = character.getUsername and character:getUsername() or nil
+        if not username or username == "" then return false end
+
+        local serverDouble = character.getSteamID and character:getSteamID()
+
+        if not serverDouble or serverDouble <= 0 or tonumber(steamID) == serverDouble then
+            OnlinePlayersCache.players[username] = steamID
+            return true
+        end
+
+        return false
+    end
+
+    --- DelPlayer removes a player's cached SteamID entry by username.
+    --- @param username string|nil The username key to remove from the cache.
+    function OnlinePlayersCache.DelPlayer(username)
+        if username then
+            OnlinePlayersCache.players[username] = nil
+        end
+    end
+
+    --- StartVacuum starts the periodic background cleanup task that purges disconnected players from the cache.
+    function OnlinePlayersCache.StartVacuum()
+        if OnlinePlayersCache.started then return end
+        OnlinePlayersCache.started = true
+        Events.EveryOneMinute.Add(OnlinePlayersCache.onPeriodicCleanup)
+    end
+
+    --- StopVacuum stops the periodic background cleanup task by unsubscribing from EveryOneMinute.
+    function OnlinePlayersCache.StopVacuum()
+        if not OnlinePlayersCache.started then return end
+        OnlinePlayersCache.started = false
+        Events.EveryOneMinute.Remove(OnlinePlayersCache.onPeriodicCleanup)
+    end
+
+    --- cleanupOfflinePlayers cross-checks cached usernames against currently connected players and removes entries for players who have disconnected.
+    function OnlinePlayersCache.cleanupOfflinePlayers()
+        if not isServer() then return end
+
+        local onlinePlayers = getOnlinePlayers and getOnlinePlayers()
+        if not onlinePlayers then return end
+
+        local activeUsernames = {}
+        for i = 0, onlinePlayers:size() - 1 do
+            local p = onlinePlayers:get(i)
+            if p and p.getUsername then
+                local uName = p:getUsername()
+                if uName and uName ~= "" then
+                    activeUsernames[uName] = true
+                end
+            end
+        end
+
+        for cachedUsername, _ in pairs(OnlinePlayersCache.players) do
+            if not activeUsernames[cachedUsername] then
+                OnlinePlayersCache.players[cachedUsername] = nil
+            end
+        end
+    end
+
+    --- onClientCommand handles incoming RegisterSteamID client commands, stores the validated SteamID, and replies with an AckSteamID confirmation.
+    --- @param module string The command module identifier (filtered for "ServerTweaker").
+    --- @param command string The command name (filtered for "RegisterSteamID").
+    --- @param character IsoPlayer The server-side player instance that sent the command.
+    --- @param args table|nil Payload table containing the `steamID` string sent by the client.
+    function OnlinePlayersCache.onClientCommand(module, command, character, args)
+        if not character or not args then return end
+
+        if module ~= "ServerTweaker" or command ~= "RegisterSteamID" then return end
+
+        if OnlinePlayersCache.AddPlayer(character, args.steamID) and isServer() then
+            sendServerCommand(character, "ServerTweaker", "AckSteamID", {})
+        end
+    end
+
+    --- onPeriodicCleanup throttles and triggers cleanupOfflinePlayers based on CLEANUP_INTERVAL_MS.
+    function OnlinePlayersCache.onPeriodicCleanup()
+        if not isServer() then return end
+
+        local now = openutils.Now()
+        if now == 0 or (now - OnlinePlayersCache.lastCleanupMs) >= CLEANUP_INTERVAL_MS then
+            OnlinePlayersCache.lastCleanupMs = now
+            OnlinePlayersCache.cleanupOfflinePlayers()
+        end
+    end
+
+    --- init subscribes the cache to OnClientCommand and starts the background offline-player cleanup routine.
+    function OnlinePlayersCache.init()
+        if OnlinePlayersCache.started then
+            logger.Debug("OnlinePlayersCache: Cache OnlinePlayersCache already created")
+            return 
+        end
+        
+        Events.OnClientCommand.Add(OnlinePlayersCache.onClientCommand)
+        OnlinePlayersCache.StartVacuum()
+
+        logger.Debug("OnlinePlayersCache: Created new cache OnlinePlayersCache")
+    end
+
+    OnlinePlayersCache.init()
 end
 
 if isClient() then
